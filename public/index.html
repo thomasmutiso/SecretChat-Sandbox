@@ -105,18 +105,6 @@ a{color:var(--acc)}
     <div id="kept"><div class="mut">Nothing kept.</div></div>
     </div>
 
-    <div id="auditSection">
-    <h2>Audit logging <span class="mut" style="font-weight:400;font-size:13px">· counsellor only</span></h2>
-    <div class="card">
-      <div class="mut">Records de-identified audit rows to a Google Sheet: date, category, risk and a case code — never a name or a message. Settings live only on this device; students never see them.</div>
-      <label>Google Sheet Web App URL</label>
-      <input id="aurl" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" autocorrect="off">
-      <label>Shared secret</label>
-      <input id="asec" placeholder="the secret set in the script" autocapitalize="off" autocorrect="off">
-      <button id="asave">Save audit settings</button>
-      <div id="amsg" class="mut" style="margin-top:8px"></div>
-    </div>
-    </div>
 
     <h2>Rate SafeChat</h2>
     <div class="card">
@@ -143,7 +131,6 @@ const RELAY=(location.protocol==='https:'?'wss://':'ws://')+location.host;
 $('relayline').innerHTML='Relay: <code>'+RELAY+'</code>';
 
 let ws,kp,myPub,myId,token,inbox=[],sent=[],kept=[],pubCache={},pubWaiters={},backoff=1;
-let auditUrl='',auditSecret='';
 // The counsellor directory. Each counsellor has their own fixed public key (baked in here) and
 // a private inbox. Students pick one; the message is sealed to that counsellor's key only.
 const COUNSELLORS=[
@@ -188,7 +175,6 @@ function applyRole(){
   $('torow').style.display=c?'':'none';
   $('pickrow').style.display=c?'none':'';
   $('keptSection').style.display=c?'':'none';
-  $('auditSection').style.display=c?'':'none';
   $('nmh').textContent=c?'Reply to a student':'Message a counsellor';
   $('sendnote').textContent=c
     ?'The student sees your reply, then it vanishes once they read it.'
@@ -207,7 +193,6 @@ async function enter(){
   stopReconnect=false;
   $('setup').classList.add('hide');$('main').classList.remove('hide');
   loadKept();renderKept();
-  loadAudit();$('aurl').value=auditUrl;$('asec').value=auditSecret;
   applyRole();
   connect();
 }
@@ -262,6 +247,8 @@ function onFrame(m){
   else if(m.t==='msg'){if(!inbox.some(x=>x.msgId===m.msgId)){inbox.push({msgId:m.msgId,eph:m.eph,ct:m.ct});renderInbox()}}
   else if(m.t==='read'){const s=sent.find(x=>x.msgId===m.msgId);if(s){s.state='Read · vanished';renderSent()}}
   else if(m.t==='err'){if(/counsellor sign-in/i.test(m.reason||'')){return authFail(m.reason);}$('s2').textContent='Relay: '+m.reason}
+  else if(m.t==='audit_ok'){const x=inbox.find(x=>x.msgId===m.msgId);if(x){x.logged=true;x._logging=false;renderInbox();}}
+  else if(m.t==='audit_err'){const x=inbox.find(x=>x.msgId===m.msgId);if(x){x._logging=false;renderInbox();}$('s2').textContent='Audit logging unavailable right now — the case was not recorded.';}
   else if(m.t==='feedback_ok'){/* confirmed */}
 }
 
@@ -314,22 +301,17 @@ function keepMsg(m){
   wipe(m); // remove from the live inbox; the kept copy stays
 }
 function deleteKept(i){kept.splice(i,1);saveKept();renderKept();}
-// ---- Audit logging (counsellor device only) -------------------------------------------------
-function loadAudit(){try{auditUrl=localStorage.getItem('sc_audit_url')||'';auditSecret=localStorage.getItem('sc_audit_secret')||'';}catch(e){auditUrl='';auditSecret='';}}
-function saveAudit(){try{localStorage.setItem('sc_audit_url',auditUrl);localStorage.setItem('sc_audit_secret',auditSecret);}catch(e){}}
-function auditOn(){return !!(auditUrl&&auditSecret);}
+// ---- Audit logging (routed through the server; no setup on the counsellor's device) ----------
 async function caseCodeFor(handle){
-  // One-way code: same student -> same code, but not reversible without the secret (which never enters the sheet).
-  const data=enc.encode((auditSecret||'')+':'+(handle||''));
-  const h=new Uint8Array(await crypto.subtle.digest('SHA-256',data));
-  return [...h.slice(0,3)].map(b=>b.toString(16).padStart(2,'0')).join('');
+  // A one-way hash of the student handle. The server re-salts it with a secret before storing,
+  // so the Sheet holds a code that can't be reversed to a name.
+  const h=new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(String(handle||''))));
+  return [...h.slice(0,8)].map(b=>b.toString(16).padStart(2,'0')).join('');
 }
 async function logCase(m,category,risk,outcome){
-  if(!auditOn())return false;
-  const payload={secret:auditSecret,date:new Date().toISOString().slice(0,10),category,risk,outcome,caseCode:await caseCodeFor(m.from||''),counsellor:myId};
-  try{await fetch(auditUrl,{method:'POST',mode:'no-cors',body:JSON.stringify(payload)});}catch(e){}
-  m.logged=true;m.category=category;m.risk=risk;m.outcome=outcome; // no-cors is opaque, so treat a sent request as logged
-  return true;
+  m.category=category;m.risk=risk;m.outcome=outcome;m._logging=true;renderInbox();
+  const code=await caseCodeFor(m.from||'');
+  if(!tx({t:'audit',msgId:m.msgId,date:new Date().toISOString().slice(0,10),category,risk,outcome,caseCode:code})){m._logging=false;renderInbox();}
 }
 function renderKept(){
   const el=$('kept');if(!el)return;
@@ -353,17 +335,19 @@ function renderInbox(){
       c.innerHTML='<div class="mut">From '+escapeHtml(m.from||'')+'</div><div class="bubble">'+escapeHtml(m.plain)+'</div><div class="mut">Erased from the server. Keep it on this device, or let it clear when you leave (or after 45s).</div>';
       if(role==='counsellor'){const keepB=document.createElement('button');keepB.textContent='Keep this message';keepB.onclick=()=>keepMsg(m);c.appendChild(keepB);}
       const b=document.createElement('button');b.className='g';b.textContent='Delete now';b.onclick=()=>wipe(m);c.appendChild(b);
-      if(role==='counsellor'&&auditOn()){
+      if(role==='counsellor'){
         if(m.logged){
           const done=document.createElement('div');done.className='mut';done.style.marginTop='10px';
           done.innerHTML='<span class="ok">✓ Logged for audit — '+escapeHtml(m.category)+' · '+escapeHtml(m.risk)+' · '+escapeHtml(m.outcome||'')+'</span>'+(m.risk==='High'?'<div class="warn" style="margin-top:4px">High risk — follow your escalation protocol.</div>':'');
           c.appendChild(done);
+        }else if(m._logging){
+          const pend=document.createElement('div');pend.className='mut';pend.style.marginTop='10px';pend.textContent='Logging…';c.appendChild(pend);
         }else{
           const cs=document.createElement('select');CATS.forEach(x=>{const o=document.createElement('option');o.value=x;o.textContent=x;cs.appendChild(o);});
           const rs=document.createElement('select');['Low','Medium','High'].forEach(x=>{const o=document.createElement('option');o.value=x;o.textContent='Risk: '+x;rs.appendChild(o);});
           const os=document.createElement('select');['Supported','Referred','Escalated','Follow-up booked'].forEach(x=>{const o=document.createElement('option');o.value=x;o.textContent='Outcome: '+x;os.appendChild(o);});
           const lb=document.createElement('button');lb.className='soft';lb.textContent='Log for audit';lb.style.marginTop='8px';
-          lb.onclick=async()=>{lb.disabled=true;lb.textContent='Logging…';await logCase(m,cs.value,rs.value,os.value);renderInbox();};
+          lb.onclick=()=>logCase(m,cs.value,rs.value,os.value);
           const hint=document.createElement('div');hint.className='mut';hint.style.marginTop='6px';hint.textContent='Records only the category, risk, outcome, a case code and the date. No name, no message.';
           c.appendChild(cs);c.appendChild(rs);c.appendChild(os);c.appendChild(lb);c.appendChild(hint);
         }
@@ -398,11 +382,6 @@ window.addEventListener('pagehide',wipeAllOpened);
 let fbRating=0;
 function drawStars(){const el=$('stars');if(!el)return;el.innerHTML='';for(let i=1;i<=5;i++){const sp=document.createElement('span');sp.textContent=i<=fbRating?'\u2605':'\u2606';sp.style.color=i<=fbRating?'var(--acc)':'var(--mut)';sp.onclick=()=>{fbRating=i;drawStars();};el.appendChild(sp);}}
 drawStars();
-$('asave').onclick=()=>{
-  auditUrl=$('aurl').value.trim();auditSecret=$('asec').value.trim();saveAudit();
-  $('amsg').textContent=auditOn()?'Saved. Audit logging is on for this device.':'Cleared. Audit logging is off.';
-  renderInbox();
-};
 $('fbsend').onclick=()=>{
   if(!fbRating)return $('fbmsg').textContent='Tap a star to rate first.';
   if(!tx({t:'feedback',rating:fbRating,comment:$('fb').value.slice(0,500)}))return;
