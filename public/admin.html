@@ -32,12 +32,19 @@ svg text{fill:var(--mut);font-size:10px}
 </head>
 <body>
 <div class="wrap">
+  <div style="display:flex;gap:8px;margin-bottom:14px">
+    <button type="button" class="g" style="width:auto;margin:0;padding:8px 14px;font-size:14px" onclick="history.back()">← Back</button>
+    <a href="/" class="g" style="width:auto;margin:0;padding:8px 14px;font-size:14px;text-decoration:none;display:inline-flex;align-items:center;border-radius:12px">⌂ Home</a>
+  </div>
   <div class="brand"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--acc)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 4 13C4 8 8 4 18 4c0 10-4 14-9 14z"/><path d="M4 20c2-4 5-7 10-9"/></svg> Safe<span>Chat</span> <span class="pill">ADMIN</span></div>
 
   <div id="gate" class="card" style="margin-top:18px">
     <div style="font-weight:700;margin-bottom:6px">Admin access</div>
     <div class="mut" style="margin-bottom:12px">Enter the admin key (set as <code>ADMIN_KEY</code> on the server).</div>
-    <input id="key" type="password" placeholder="Admin key" autocomplete="off">
+    <div style="display:flex;gap:8px;align-items:stretch">
+      <input id="key" type="password" placeholder="Admin key" autocomplete="off" style="flex:1">
+      <button type="button" class="g" id="keytoggle" style="width:auto;margin:0;padding:0 16px;font-size:14px">Show</button>
+    </div>
     <div style="display:flex;gap:10px;margin-top:12px"><button id="go">View dashboard</button><button class="g" id="forget" style="display:none">Sign out</button></div>
     <div id="gerr" class="err" style="margin-top:10px"></div>
   </div>
@@ -159,6 +166,7 @@ async function start(){
 }
 $('go').onclick=()=>{key=$('key').value.trim();if(!key)return $('gerr').textContent='Enter the key.';$('gerr').textContent='';start();};
 $('key').onkeydown=e=>{if(e.key==='Enter')$('go').click();};
+$('keytoggle').onclick=()=>{const i=$('key'),on=i.type==='password';i.type=on?'text':'password';$('keytoggle').textContent=on?'Hide':'Show';};
 function signOut(){clearInterval(timer);try{localStorage.removeItem('sc_admin_key')}catch(e){}key='';$('dash').classList.add('hide');$('gate').classList.remove('hide');$('key').value='';}
 $('signout').onclick=signOut;
 $('r30').onclick=()=>{chartRange='30m';drawActive();};

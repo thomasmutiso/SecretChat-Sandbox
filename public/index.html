@@ -3,7 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>SecretChat</title>
+<title>SafeChat</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0C2418">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SafeChat">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" href="/icon-192.png">
 <style>
 :root{--ink:#0C2418;--surf:#15311F;--bd:#274A31;--line:#2E4D38;--text:#F1F6F0;--mut:#9DB3A4;--acc:#E7C25C;--accink:#0E2A1A;--soft:#1C3D28;--green:#46C480;--warn:#F0B254}
 *{box-sizing:border-box}
@@ -13,7 +21,8 @@ body{margin:0;background:var(--ink);color:var(--text);font:16px/1.5 Inter,system
 .brand .c{color:var(--acc)} .leaf{width:26px;height:26px}
 .tag{color:var(--mut);font-size:14px;margin:4px 0 18px}
 label{display:block;color:var(--mut);font-size:13px;margin:12px 0 6px}
-input,textarea{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surf);color:var(--text);font:inherit}
+input,textarea,select{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surf);color:var(--text);font:inherit}
+select{margin-top:6px}
 textarea{min-height:92px;resize:vertical}
 button{width:100%;padding:15px;border:0;border-radius:16px;background:var(--acc);color:var(--accink);font:700 16px Inter;cursor:pointer;margin-top:10px}
 button.g{background:transparent;border:1px solid var(--line);color:var(--text);font-weight:600}
@@ -31,17 +40,37 @@ a{color:var(--acc)}
 </head>
 <body>
 <div class="wrap">
-  <div class="brand"><svg class="leaf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="color:var(--acc)"><path d="M11 20A7 7 0 0 1 4 13C4 8 8 4 18 4c0 10-4 14-9 14z"/><path d="M4 20c2-4 5-7 10-9"/></svg><span>Secret<span class="c">Chat</span></span></div>
+  <div style="display:flex;gap:8px;margin-bottom:14px">
+    <button type="button" class="g" style="width:auto;margin:0;padding:8px 14px;font-size:14px" onclick="history.back()">← Back</button>
+    <a href="/" class="g" style="width:auto;margin:0;padding:8px 14px;font-size:14px;text-decoration:none;display:inline-flex;align-items:center">⌂ Home</a>
+  </div>
+  <div class="brand"><svg class="leaf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="color:var(--acc)"><path d="M11 20A7 7 0 0 1 4 13C4 8 8 4 18 4c0 10-4 14-9 14z"/><path d="M4 20c2-4 5-7 10-9"/></svg><span>Safe<span class="c">Chat</span></span></div>
   <div class="tag">Messages vanish. Privacy stays.</div>
 
   <!-- Setup -->
   <div id="setup">
-    <div class="mut">Pick a name friends will send to. Share it with them. It's claimed on this device.</div>
-    <label>Your ID</label>
+    <div class="mut">Reach the university counselling service privately. Your messages are encrypted and vanish once read.</div>
+    <label>Your name or nickname</label>
     <input id="me" placeholder="e.g. amani" autocapitalize="off" autocorrect="off">
-    <button id="join">Join the sandbox</button>
+    <button id="join">Start</button>
     <div class="status" id="s1"></div>
-    <div class="mut" style="margin-top:18px">This is a test build. Messages are end-to-end encrypted and erased once read, but don't rely on it for anything serious yet.</div>
+    <div style="margin-top:20px;border-top:1px solid var(--line);padding-top:14px">
+      <div class="row"><div class="mut">Are you a counsellor?</div><button class="g" style="width:auto;padding:9px 14px;margin:0" id="showc">Counsellor sign-in</button></div>
+      <div id="cbox" class="hide" style="margin-top:12px">
+        <label>I am</label>
+        <select id="cwho"></select>
+        <label>Counsellor passcode</label>
+        <div style="display:flex;gap:8px;align-items:stretch">
+          <input id="ckey" type="password" placeholder="passcode" autocapitalize="off" autocorrect="off" style="flex:1">
+          <button type="button" id="ckeytoggle" class="g" style="width:auto;margin:0;padding:0 16px;font-size:14px">Show</button>
+        </div>
+        <label>Service key <span class="mut" style="font-weight:400">· first time on this device only</span></label>
+        <textarea id="svckey" placeholder="Paste the service key once to set up this device. Leave blank if already set up here." style="min-height:72px"></textarea>
+        <button id="cjoin">Sign in as counsellor</button>
+        <div class="status" id="s1c"></div>
+      </div>
+    </div>
+    <div class="mut" style="margin-top:18px">Test build — encrypted and erased once read, but don't rely on it for anything serious yet.</div>
   </div>
 
   <!-- Main -->
@@ -51,18 +80,52 @@ a{color:var(--acc)}
       <button class="g" style="width:auto;padding:9px 14px;margin:0" id="leave">Leave</button>
     </div>
 
-    <h2>New message</h2>
-    <label>Send to (their ID)</label>
-    <input id="to" placeholder="their ID" autocapitalize="off" autocorrect="off">
+    <h2 id="nmh">New message</h2>
+    <div id="pickrow">
+      <label>Send to</label>
+      <select id="towho"></select>
+    </div>
+    <div id="torow">
+      <label>Reply to (student's ID)</label>
+      <input id="to" placeholder="student's ID" autocapitalize="off" autocorrect="off">
+    </div>
     <label>Message</label>
     <textarea id="txt" placeholder="Type something…"></textarea>
     <button id="send">Send sealed</button>
-    <div class="mut">Your name is sealed inside the message. The relay can't see who sent it.</div>
+    <div class="mut" id="sendnote">Your name is sealed inside the message. The relay can't see who sent it.</div>
     <div id="sent"></div>
 
     <h2>Inbox</h2>
     <div id="inbox"><div class="mut">No messages waiting.</div></div>
     <div class="status" id="s2"></div>
+
+    <div id="keptSection">
+    <h2>Kept messages</h2>
+    <div class="mut" style="margin-bottom:8px">Kept only on this device. The sender still sees the message as read and vanished.</div>
+    <div id="kept"><div class="mut">Nothing kept.</div></div>
+    </div>
+
+    <div id="auditSection">
+    <h2>Audit logging <span class="mut" style="font-weight:400;font-size:13px">· counsellor only</span></h2>
+    <div class="card">
+      <div class="mut">Records de-identified audit rows to a Google Sheet: date, category, risk and a case code — never a name or a message. Settings live only on this device; students never see them.</div>
+      <label>Google Sheet Web App URL</label>
+      <input id="aurl" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" autocorrect="off">
+      <label>Shared secret</label>
+      <input id="asec" placeholder="the secret set in the script" autocapitalize="off" autocorrect="off">
+      <button id="asave">Save audit settings</button>
+      <div id="amsg" class="mut" style="margin-top:8px"></div>
+    </div>
+    </div>
+
+    <h2>Rate SafeChat</h2>
+    <div class="card">
+      <div class="mut">Anonymous — your rating isn't linked to your ID.</div>
+      <div id="stars" style="font-size:30px;letter-spacing:6px;margin:10px 0;cursor:pointer;user-select:none"></div>
+      <textarea id="fb" placeholder="Anything we could do better? (optional)"></textarea>
+      <button id="fbsend">Send feedback</button>
+      <div id="fbmsg" class="mut" style="margin-top:8px"></div>
+    </div>
   </div>
 
   <div class="mut" style="margin-top:22px;text-align:center" id="relayline"></div>
@@ -79,29 +142,116 @@ async function unseal(k,s){const b=unb64(s);return new Uint8Array(await crypto.s
 const RELAY=(location.protocol==='https:'?'wss://':'ws://')+location.host;
 $('relayline').innerHTML='Relay: <code>'+RELAY+'</code>';
 
-let ws,kp,myPub,myId,token,inbox=[],sent=[],pubCache={},pubWaiters={},backoff=1;
+let ws,kp,myPub,myId,token,inbox=[],sent=[],kept=[],pubCache={},pubWaiters={},backoff=1;
+let auditUrl='',auditSecret='';
+// The counsellor directory. Each counsellor has their own fixed public key (baked in here) and
+// a private inbox. Students pick one; the message is sealed to that counsellor's key only.
+const COUNSELLORS=[
+  {id:'counsellor-otakwa',name:'Mr. Raphael Otakwa',pub:'BKXPiFm93+qzKqNefFYSaNaOmuzhpTFYPn0FbCdfIO7yD84gpL9AzAre7WxmxfhdWQjQMJhv3Gg02t2pygsLa4s='},
+  {id:'counsellor-nuna',name:'Dr. Rose Nuna',pub:'BBRYhvhPjYwFAyerwqip7QHIe7B3iHMQxcWvS0tWRulnRPSKfX9ABRur26DOD3dCJ2EJwaF0OVP5o1IVJSgXFnw='},
+  {id:'counsellor-training',name:'Training / Demo',pub:'BDlUG4A6fV57cBRM5XjQmQmZ60xkyNJ12pLggjGKUSqYqKE28lGV2LOx84/1GRsUC7Z8Ic+NBAayW2Wyb0VrYHM='}
+];
+const COUNSELLOR_IDS=COUNSELLORS.map(c=>c.id);
+function counsellorById(id){return COUNSELLORS.find(c=>c.id===id)||null;}
+function isCounsellorId(id){return COUNSELLOR_IDS.indexOf(id)>=0;}
+function svcKeyName(id){return 'sc_service_priv_'+id;}
+function loadServicePriv(id){try{const s=localStorage.getItem(svcKeyName(id));return s?JSON.parse(s):null;}catch(e){return null;}}
+function fillCounsellorPickers(){
+  const opts=COUNSELLORS.map(c=>'<option value="'+c.id+'">'+c.name+'</option>').join('');
+  if($('towho'))$('towho').innerHTML=opts;
+  if($('cwho'))$('cwho').innerHTML=opts;
+}
+let role='student',counsellorKey='',stopReconnect=false;
+const CATS=['Academic / exam stress','Anxiety','Low mood / depression','Relationships','Family','Financial','Grief / bereavement','Adjustment / homesickness','Health / illness','Substance use','Harassment / bullying','Safety / abuse','Career / academic advising','Spiritual / personal','Other'];
 
 function save(){try{localStorage.setItem('sc_id',myId);localStorage.setItem('sc_tok',token)}catch(e){}}
 function load(){try{return[localStorage.getItem('sc_id'),localStorage.getItem('sc_tok')]}catch(e){return[null,null]}}
 
-async function join(id){
-  myId=id.trim(); if(!myId)return $('s1').textContent='Choose an ID first.';
+async function keyFor(id){
+  // A stable identity key per ID, kept on this device, so a message left while you were
+  // offline still decrypts when you log back in. This is what makes store-and-forward work:
+  // a student can leave a note for the counsellor, who reads it next time they sign in.
+  try{
+    const s=localStorage.getItem('sc_key_'+id);
+    if(s){const o=JSON.parse(s);
+      const priv=await crypto.subtle.importKey('jwk',o.priv,{name:'ECDH',namedCurve:'P-256'},true,['deriveKey']);
+      return {privateKey:priv,pub:o.pub};
+    }
+  }catch(e){}
+  const pair=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveKey']);
+  const pub=b64(await crypto.subtle.exportKey('raw',pair.publicKey));
+  try{const pj=await crypto.subtle.exportKey('jwk',pair.privateKey);localStorage.setItem('sc_key_'+id,JSON.stringify({priv:pj,pub}));}catch(e){}
+  return {privateKey:pair.privateKey,pub};
+}
+function applyRole(){
+  const c=role==='counsellor';
+  $('torow').style.display=c?'':'none';
+  $('pickrow').style.display=c?'none':'';
+  $('keptSection').style.display=c?'':'none';
+  $('auditSection').style.display=c?'':'none';
+  $('nmh').textContent=c?'Reply to a student':'Message a counsellor';
+  $('sendnote').textContent=c
+    ?'The student sees your reply, then it vanishes once they read it.'
+    :'Only the counsellor you pick receives this. It is encrypted and vanishes once read.';
+  $('whoami').textContent=c?((counsellorById(myId)||{}).name||myId):myId;
+}
+async function enter(){
+  if(role==='counsellor'){
+    const jwk=loadServicePriv(myId);
+    const priv=await crypto.subtle.importKey('jwk',jwk,{name:'ECDH',namedCurve:'P-256'},false,['deriveKey']);
+    kp={privateKey:priv};myPub=(counsellorById(myId)||{}).pub;
+  }else{
+    const k=await keyFor(myId);
+    kp={privateKey:k.privateKey};myPub=k.pub;
+  }
+  stopReconnect=false;
+  $('setup').classList.add('hide');$('main').classList.remove('hide');
+  loadKept();renderKept();
+  loadAudit();$('aurl').value=auditUrl;$('asec').value=auditSecret;
+  applyRole();
+  connect();
+}
+function startStudent(id){
+  const h=(id||'').trim();
+  if(!h)return $('s1').textContent='Enter a name first.';
+  if(isCounsellorId(h.toLowerCase()))return $('s1').textContent='That name is reserved. Please choose another.';
+  role='student';myId=h;
   const [sid,stok]=load();
   token=(sid===myId&&stok)?stok:crypto.randomUUID()+crypto.randomUUID();
-  kp=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveKey']);
-  // a fresh key each session is fine for a sandbox; held messages are re-fetched live
-  myPub=b64(await crypto.subtle.exportKey('raw',kp.publicKey));
   save();
-  $('setup').classList.add('hide');$('main').classList.remove('hide');
-  $('whoami').textContent=myId;
-  connect();
+  enter();
+}
+function startCounsellor(who,key,svc){
+  const id=(who||'').trim();
+  if(!isCounsellorId(id))return $('s1c').textContent='Choose your name from the list.';
+  const ck=(key||'').trim();
+  if(!ck)return $('s1c').textContent='Enter the counsellor passcode.';
+  let stored='';try{stored=localStorage.getItem(svcKeyName(id))||''}catch(e){}
+  const pasted=(svc||'').trim();
+  if(pasted){
+    try{const j=JSON.parse(pasted);if(j.kty!=='EC'||!j.d)throw 0;localStorage.setItem(svcKeyName(id),JSON.stringify(j));stored=JSON.stringify(j);}
+    catch(e){return $('s1c').textContent='That service key doesn’t look right — paste the exact key you were given.';}
+  }
+  if(!stored)return $('s1c').textContent='First time on this device: paste your service key below to unlock your inbox.';
+  role='counsellor';myId=id;counsellorKey=ck;
+  let t='';try{t=localStorage.getItem('sc_ctok_'+id)||''}catch(e){}
+  if(!t){t=crypto.randomUUID()+crypto.randomUUID();try{localStorage.setItem('sc_ctok_'+id,t)}catch(e){}}
+  token=t;
+  $('s1c').textContent='Signing in…';
+  enter();
+}
+function authFail(reason){
+  stopReconnect=true;try{ws&&ws.close()}catch(e){}
+  $('main').classList.add('hide');$('setup').classList.remove('hide');$('cbox').classList.remove('hide');
+  role='student';
+  $('s1c').textContent='Sign-in failed — '+reason+'. Check the passcode.';
 }
 function connect(){
   $('conn').textContent='· connecting…';
   ws=new WebSocket(RELAY);
-  ws.onopen=()=>{ws.send(JSON.stringify({t:'hello',id:myId,token,pub:myPub}));backoff=1;$('conn').textContent='· online'};
+  ws.onopen=()=>{ws.send(JSON.stringify({t:'hello',id:myId,token,pub:myPub,counsellorKey:role==='counsellor'?counsellorKey:undefined}));backoff=1;$('conn').textContent='· online'};
   ws.onmessage=e=>onFrame(JSON.parse(e.data));
-  ws.onclose=()=>{$('conn').textContent='· offline, reconnecting';setTimeout(connect,Math.min(backoff*1000,15000));backoff=Math.min(backoff*2,15)};
+  ws.onclose=()=>{if(stopReconnect){$('conn').textContent='· signed out';return;}$('conn').textContent='· offline, reconnecting';setTimeout(connect,Math.min(backoff*1000,15000));backoff=Math.min(backoff*2,15)};
   ws.onerror=()=>{};
 }
 function tx(o){if(ws&&ws.readyState===1){ws.send(JSON.stringify(o));return true}$('s2').textContent='Offline — try again in a moment.';return false}
@@ -111,36 +261,87 @@ function onFrame(m){
   if(m.t==='pub'){const w=pubWaiters[m.id];if(m.pub)pubCache[m.id]=m.pub;if(w){delete pubWaiters[m.id];w(m.pub)}}
   else if(m.t==='msg'){if(!inbox.some(x=>x.msgId===m.msgId)){inbox.push({msgId:m.msgId,eph:m.eph,ct:m.ct});renderInbox()}}
   else if(m.t==='read'){const s=sent.find(x=>x.msgId===m.msgId);if(s){s.state='Read · vanished';renderSent()}}
-  else if(m.t==='err'){$('s2').textContent='Relay: '+m.reason}
+  else if(m.t==='err'){if(/counsellor sign-in/i.test(m.reason||'')){return authFail(m.reason);}$('s2').textContent='Relay: '+m.reason}
+  else if(m.t==='feedback_ok'){/* confirmed */}
 }
 
 async function send(){
-  const to=$('to').value.trim(),text=$('txt').value;
+  const to=role==='counsellor'?$('to').value.trim():$('towho').value;
+  const text=$('txt').value;
+  if(role==='counsellor'&&!to)return $('s2').textContent='Enter the student’s ID to reply to.';
   if(!to||!text)return;
-  const pub=await pubOf(to);
-  if(!pub)return $('s2').textContent=to+' has not joined yet (they must open the link and join with that ID).';
+  const dir=counsellorById(to);
+  const pub=dir?dir.pub:await pubOf(to);
+  if(!pub)return $('s2').textContent='Can’t reach "'+to+'" yet — open their message first so SafeChat has their key.';
   const inner=await seal(await dh(kp.privateKey,pub),enc.encode(text));
   const eph=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveKey']);
   const ephPub=b64(await crypto.subtle.exportKey('raw',eph.publicKey));
   const box=b64(crypto.getRandomValues(new Uint8Array(12)));
-  const outer=await seal(await dh(eph.privateKey,pub),enc.encode(JSON.stringify({from:myId,inner,box})));
+  const outer=await seal(await dh(eph.privateKey,pub),enc.encode(JSON.stringify({from:myId,inner,box,fromPub:myPub})));
   const msgId=crypto.randomUUID();
   if(!tx({t:'sub',box}))return;
   if(!tx({t:'send',to,msgId,eph:ephPub,ct:outer}))return;
-  sent.unshift({msgId,state:'Sent to '+to+' · waiting'});renderSent();
+  sent.unshift({msgId,state:(role==='counsellor'?('Reply to '+to):('Sent to '+((counsellorById(to)||{}).name||to)))+' · waiting'});renderSent();
   $('txt').value='';$('s2').textContent='';
 }
 async function open(m){
   try{
     const o=JSON.parse(decd.decode(await unseal(await dh(kp.privateKey,m.eph),m.ct)));
-    const sp=await pubOf(o.from);
+    const sp=o.fromPub||await pubOf(o.from);
+    if(o.fromPub)pubCache[o.from]=o.fromPub; // remember the sender's key, so a reply needs no server lookup
     const text=decd.decode(await unseal(await dh(kp.privateKey,sp),o.inner));
-    m.from=o.from;m.box=o.box;m.plain=text;renderInbox();
-  }catch(e){m.plain='⚠ Could not open this message';renderInbox()}
+    m.from=o.from;m.box=o.box;m.plain=text;m.opened=true;
+    // Read once: delete the server copy the instant it is opened (and send the read receipt).
+    m.readSent=tx({t:'read',msgId:m.msgId,box:m.box||''});
+    m._t=setTimeout(()=>wipe(m),45000); // backstop: clear from the screen after 45s
+    renderInbox();
+  }catch(e){m.plain='⚠ Could not open this message';m.opened=false;renderInbox()}
 }
-function confirmRead(m){
-  if(!tx({t:'read',msgId:m.msgId,box:m.box||''}))return;
+function wipe(m){
+  if(m._t){clearTimeout(m._t);m._t=null;}
+  if(m.opened&&!m.readSent)m.readSent=tx({t:'read',msgId:m.msgId,box:m.box||''}); // ensure the server copy is gone
   inbox=inbox.filter(x=>x!==m);renderInbox();
+}
+function wipeAllOpened(){inbox.filter(m=>m.opened).slice().forEach(wipe);} // clear on exit
+function keptKey(){return 'sc_kept_'+myId;}
+function loadKept(){try{kept=JSON.parse(localStorage.getItem(keptKey())||'[]');if(!Array.isArray(kept))kept=[];}catch(e){kept=[];}}
+function saveKept(){try{localStorage.setItem(keptKey(),JSON.stringify(kept));}catch(e){}}
+function keepMsg(m){
+  if(m.plain==null)return;
+  kept.unshift({from:m.from||'',text:m.plain,t:Date.now(),category:m.category||'',risk:m.risk||''});
+  if(kept.length>500)kept.pop();
+  saveKept();renderKept();
+  wipe(m); // remove from the live inbox; the kept copy stays
+}
+function deleteKept(i){kept.splice(i,1);saveKept();renderKept();}
+// ---- Audit logging (counsellor device only) -------------------------------------------------
+function loadAudit(){try{auditUrl=localStorage.getItem('sc_audit_url')||'';auditSecret=localStorage.getItem('sc_audit_secret')||'';}catch(e){auditUrl='';auditSecret='';}}
+function saveAudit(){try{localStorage.setItem('sc_audit_url',auditUrl);localStorage.setItem('sc_audit_secret',auditSecret);}catch(e){}}
+function auditOn(){return !!(auditUrl&&auditSecret);}
+async function caseCodeFor(handle){
+  // One-way code: same student -> same code, but not reversible without the secret (which never enters the sheet).
+  const data=enc.encode((auditSecret||'')+':'+(handle||''));
+  const h=new Uint8Array(await crypto.subtle.digest('SHA-256',data));
+  return [...h.slice(0,3)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function logCase(m,category,risk,outcome){
+  if(!auditOn())return false;
+  const payload={secret:auditSecret,date:new Date().toISOString().slice(0,10),category,risk,outcome,caseCode:await caseCodeFor(m.from||''),counsellor:myId};
+  try{await fetch(auditUrl,{method:'POST',mode:'no-cors',body:JSON.stringify(payload)});}catch(e){}
+  m.logged=true;m.category=category;m.risk=risk;m.outcome=outcome; // no-cors is opaque, so treat a sent request as logged
+  return true;
+}
+function renderKept(){
+  const el=$('kept');if(!el)return;
+  if(!kept.length){el.innerHTML='<div class="mut">Nothing kept.</div>';return;}
+  el.innerHTML='';
+  kept.forEach((k,i)=>{
+    const c=document.createElement('div');c.className='card';
+    const tag=k.category?' · <span class="ok">'+escapeHtml(k.category)+(k.risk?' ('+escapeHtml(k.risk)+')':'')+'</span>':'';
+    c.innerHTML='<div class="mut">From '+escapeHtml(k.from)+' · '+escapeHtml(new Date(k.t).toLocaleString())+tag+'</div><div class="bubble">'+escapeHtml(k.text)+'</div>';
+    const b=document.createElement('button');b.className='g';b.textContent='Delete';b.onclick=()=>deleteKept(i);c.appendChild(b);
+    el.appendChild(c);
+  });
 }
 function renderInbox(){
   const el=$('inbox');
@@ -148,9 +349,28 @@ function renderInbox(){
   el.innerHTML='';
   inbox.forEach(m=>{
     const c=document.createElement('div');c.className='card';
-    if(m.plain!=null){
-      c.innerHTML='<div class="mut">From '+(m.from||'')+'</div><div class="bubble">'+escapeHtml(m.plain)+'</div><div class="mut">Confirming erases it here and on the relay.</div>';
-      const b=document.createElement('button');b.textContent='Confirm read & erase';b.onclick=()=>confirmRead(m);c.appendChild(b);
+    if(m.opened){
+      c.innerHTML='<div class="mut">From '+escapeHtml(m.from||'')+'</div><div class="bubble">'+escapeHtml(m.plain)+'</div><div class="mut">Erased from the server. Keep it on this device, or let it clear when you leave (or after 45s).</div>';
+      if(role==='counsellor'){const keepB=document.createElement('button');keepB.textContent='Keep this message';keepB.onclick=()=>keepMsg(m);c.appendChild(keepB);}
+      const b=document.createElement('button');b.className='g';b.textContent='Delete now';b.onclick=()=>wipe(m);c.appendChild(b);
+      if(role==='counsellor'&&auditOn()){
+        if(m.logged){
+          const done=document.createElement('div');done.className='mut';done.style.marginTop='10px';
+          done.innerHTML='<span class="ok">✓ Logged for audit — '+escapeHtml(m.category)+' · '+escapeHtml(m.risk)+' · '+escapeHtml(m.outcome||'')+'</span>'+(m.risk==='High'?'<div class="warn" style="margin-top:4px">High risk — follow your escalation protocol.</div>':'');
+          c.appendChild(done);
+        }else{
+          const cs=document.createElement('select');CATS.forEach(x=>{const o=document.createElement('option');o.value=x;o.textContent=x;cs.appendChild(o);});
+          const rs=document.createElement('select');['Low','Medium','High'].forEach(x=>{const o=document.createElement('option');o.value=x;o.textContent='Risk: '+x;rs.appendChild(o);});
+          const os=document.createElement('select');['Supported','Referred','Escalated','Follow-up booked'].forEach(x=>{const o=document.createElement('option');o.value=x;o.textContent='Outcome: '+x;os.appendChild(o);});
+          const lb=document.createElement('button');lb.className='soft';lb.textContent='Log for audit';lb.style.marginTop='8px';
+          lb.onclick=async()=>{lb.disabled=true;lb.textContent='Logging…';await logCase(m,cs.value,rs.value,os.value);renderInbox();};
+          const hint=document.createElement('div');hint.className='mut';hint.style.marginTop='6px';hint.textContent='Records only the category, risk, outcome, a case code and the date. No name, no message.';
+          c.appendChild(cs);c.appendChild(rs);c.appendChild(os);c.appendChild(lb);c.appendChild(hint);
+        }
+      }
+    }else if(m.plain!=null){
+      c.innerHTML='<div class="bubble">'+escapeHtml(m.plain)+'</div>';
+      const b=document.createElement('button');b.className='soft';b.textContent='Try again';b.style.marginTop='10px';b.onclick=()=>open(m);c.appendChild(b);
     }else{
       c.innerHTML='<div class="row"><div><b>Private message</b><div class="mut">Encrypted · held until you open</div></div></div>';
       const b=document.createElement('button');b.className='soft';b.textContent='Open';b.style.marginTop='10px';b.onclick=()=>open(m);c.appendChild(b);
@@ -164,11 +384,57 @@ function renderSent(){
 }
 function escapeHtml(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 
-$('join').onclick=()=>join($('me').value);
-$('me').onkeydown=e=>{if(e.key==='Enter')join($('me').value)};
+$('join').onclick=()=>startStudent($('me').value);
+$('me').onkeydown=e=>{if(e.key==='Enter')startStudent($('me').value)};
+$('showc').onclick=()=>$('cbox').classList.toggle('hide');
+$('ckeytoggle').onclick=()=>{const i=$('ckey'),on=i.type==='password';i.type=on?'text':'password';$('ckeytoggle').textContent=on?'Hide':'Show';};
+$('cjoin').onclick=()=>startCounsellor($('cwho').value,$('ckey').value,$('svckey').value);
+$('ckey').onkeydown=e=>{if(e.key==='Enter')startCounsellor($('cwho').value,$('ckey').value,$('svckey').value)};
 $('send').onclick=send;
 $('leave').onclick=()=>{try{ws&&ws.close()}catch(e){}inbox=[];sent=[];location.reload()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)wipeAllOpened();});
+window.addEventListener('pagehide',wipeAllOpened);
+
+let fbRating=0;
+function drawStars(){const el=$('stars');if(!el)return;el.innerHTML='';for(let i=1;i<=5;i++){const sp=document.createElement('span');sp.textContent=i<=fbRating?'\u2605':'\u2606';sp.style.color=i<=fbRating?'var(--acc)':'var(--mut)';sp.onclick=()=>{fbRating=i;drawStars();};el.appendChild(sp);}}
+drawStars();
+$('asave').onclick=()=>{
+  auditUrl=$('aurl').value.trim();auditSecret=$('asec').value.trim();saveAudit();
+  $('amsg').textContent=auditOn()?'Saved. Audit logging is on for this device.':'Cleared. Audit logging is off.';
+  renderInbox();
+};
+$('fbsend').onclick=()=>{
+  if(!fbRating)return $('fbmsg').textContent='Tap a star to rate first.';
+  if(!tx({t:'feedback',rating:fbRating,comment:$('fb').value.slice(0,500)}))return;
+  $('fbmsg').textContent='Thanks — your feedback was sent.';
+  fbRating=0;drawStars();$('fb').value='';
+};
+fillCounsellorPickers();
 const [sid]=load();if(sid)$('me').value=sid;
 </script>
+  <div id="a2hs" style="display:none;position:fixed;left:14px;right:14px;bottom:14px;max-width:440px;margin:0 auto;background:var(--surf);border:1px solid var(--bd);border-radius:16px;padding:13px 14px;align-items:center;gap:12px;box-shadow:0 12px 34px rgba(0,0,0,.45);z-index:50">
+    <div style="width:38px;height:38px;border-radius:11px;background:var(--soft);display:flex;align-items:center;justify-content:center;flex:none">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--acc)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 4 13C4 8 8 4 18 4c0 10-4 14-9 14z"/><path d="M4 20c2-4 5-7 10-9"/></svg>
+    </div>
+    <div style="flex:1;min-width:0"><b>Add SafeChat to your home screen</b><div class="mut" id="a2hstext" style="margin-top:2px"></div></div>
+    <button id="a2hsbtn" style="display:none;width:auto;margin:0;padding:10px 16px;border-radius:11px;background:var(--acc);color:var(--accink);font-weight:700">Install</button>
+    <button id="a2hsx" aria-label="Dismiss" style="width:auto;margin:0;padding:0 6px;background:none;color:var(--mut);font-size:22px;line-height:1">&times;</button>
+  </div>
+  <script>
+  (function(){
+    var el=document.getElementById('a2hs'),btn=document.getElementById('a2hsbtn'),txt=document.getElementById('a2hstext'),x=document.getElementById('a2hsx');
+    var standalone=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true;
+    var dismissed=false;try{dismissed=localStorage.getItem('sc_a2hs')==='1';}catch(e){}
+    if(standalone||dismissed)return;
+    var ua=navigator.userAgent||'';var isIOS=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&'ontouchend'in document);
+    var deferred=null;
+    if(isIOS){txt.innerHTML='Tap the Share icon, then <b>Add to Home Screen</b>.';}
+    else{txt.textContent='Open your browser menu, then Install app.';}
+    el.style.display='flex';
+    window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;txt.textContent='Open it like an app, full screen.';btn.style.display='';});
+    btn.onclick=async function(){if(!deferred)return;deferred.prompt();try{await deferred.userChoice;}catch(e){}deferred=null;el.style.display='none';};
+    x.onclick=function(){el.style.display='none';try{localStorage.setItem('sc_a2hs','1');}catch(e){}};
+  })();
+  </script>
 </body>
 </html>
