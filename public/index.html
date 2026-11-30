@@ -55,7 +55,10 @@ a{color:var(--acc)}
       <div class="row"><div class="mut">Are you a counsellor?</div><button class="g" style="width:auto;padding:9px 14px;margin:0" id="showc">Counsellor sign-in</button></div>
       <div id="cbox" class="hide" style="margin-top:12px">
         <label>Counsellor passcode</label>
-        <input id="ckey" type="password" placeholder="passcode" autocapitalize="off" autocorrect="off">
+        <div style="display:flex;gap:8px;align-items:stretch">
+          <input id="ckey" type="password" placeholder="passcode" autocapitalize="off" autocorrect="off" style="flex:1">
+          <button type="button" id="ckeytoggle" class="g" style="width:auto;margin:0;padding:0 16px;font-size:14px">Show</button>
+        </div>
         <label>Service key <span class="mut" style="font-weight:400">· first time on this device only</span></label>
         <textarea id="svckey" placeholder="Paste the service key once to set up this device. Leave blank if already set up here." style="min-height:72px"></textarea>
         <button id="cjoin">Sign in as counsellor</button>
@@ -357,6 +360,7 @@ function escapeHtml(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>
 $('join').onclick=()=>startStudent($('me').value);
 $('me').onkeydown=e=>{if(e.key==='Enter')startStudent($('me').value)};
 $('showc').onclick=()=>$('cbox').classList.toggle('hide');
+$('ckeytoggle').onclick=()=>{const i=$('ckey'),on=i.type==='password';i.type=on?'text':'password';$('ckeytoggle').textContent=on?'Hide':'Show';};
 $('cjoin').onclick=()=>startCounsellor($('ckey').value,$('svckey').value);
 $('ckey').onkeydown=e=>{if(e.key==='Enter')startCounsellor($('ckey').value,$('svckey').value)};
 $('send').onclick=send;
