@@ -14,9 +14,15 @@ const isCounsellorId = id => Object.prototype.hasOwnProperty.call(COUNSELLOR_KEY
 const SHEET_WEBHOOK_URL = process.env.SHEET_WEBHOOK_URL || ''; // the Apps Script /exec URL
 const AUDIT_SECRET = process.env.AUDIT_SECRET || '';           // shared secret + case-code salt
 
-const APP = fs.readFileSync(path.join(__dirname, 'public', 'index.html'));       // the chat app
-const LANDING = fs.readFileSync(path.join(__dirname, 'public', 'landing.html'));  // the marketing page
-const ADMIN = fs.readFileSync(path.join(__dirname, 'public', 'admin.html'));      // admin-only dashboard
+// Read a file at startup, but NEVER crash the server if it's missing — just log and fall back,
+// so the service always binds its port and the relay keeps working.
+const readPublic = (f, fallback) => {
+  try { return fs.readFileSync(path.join(__dirname, 'public', f)); }
+  catch (e) { console.error('SafeChat: could not load public/' + f + ' — ' + e.message); return fallback; }
+};
+const APP = readPublic('index.html', Buffer.from('<!doctype html><meta charset="utf-8"><p>SafeChat app file (public/index.html) is missing from the deploy.</p>'));
+const LANDING = readPublic('landing.html', APP);                                   // the marketing page
+const ADMIN = readPublic('admin.html', Buffer.from('<!doctype html><meta charset="utf-8"><p>Admin page (public/admin.html) is missing from the deploy.</p>'));
 
 // Privacy-preserving analytics: COUNTS and timings only. Never message content, never who messaged whom, never ID names.
 const stats = { startedAt: Date.now(), totalConnections: 0, messagesRelayed: 0, reads: 0, peakOnline: 0 };
@@ -40,14 +46,18 @@ function heldCount() { let n = 0; for (const q of held.values()) n += q.length; 
 const feedback = [];
 const fbAgg = { count: 0, sum: 0, hist: [0, 0, 0, 0, 0] };
 const page = (res, html) => { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); res.end(html); };
-// Static assets for home-screen install (manifest + icons), loaded once at startup.
-const asset = (f, type) => ({ body: fs.readFileSync(path.join(__dirname, 'public', f)), type });
-const STATIC = {
-  '/manifest.webmanifest': asset('manifest.webmanifest', 'application/manifest+json'),
-  '/icon-512.png': asset('icon-512.png', 'image/png'),
-  '/icon-192.png': asset('icon-192.png', 'image/png'),
-  '/icon-180.png': asset('icon-180.png', 'image/png'),
-};
+// Static assets for home-screen install (manifest + icons). Any that are missing are simply
+// skipped — a missing icon must never stop the server from starting.
+const STATIC = {};
+for (const [route, file, type] of [
+  ['/manifest.webmanifest', 'manifest.webmanifest', 'application/manifest+json'],
+  ['/icon-512.png', 'icon-512.png', 'image/png'],
+  ['/icon-192.png', 'icon-192.png', 'image/png'],
+  ['/icon-180.png', 'icon-180.png', 'image/png'],
+]) {
+  try { STATIC[route] = { body: fs.readFileSync(path.join(__dirname, 'public', file)), type }; }
+  catch (e) { console.error('SafeChat: static asset public/' + file + ' not found — skipping'); }
+}
 const handler = (req, res) => {
   const url = (req.url || '/').split('?')[0];
   if (url === '/healthz') { res.writeHead(200); return res.end('ok'); }
